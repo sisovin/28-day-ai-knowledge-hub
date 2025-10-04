@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, useEffect } from "react";
+import { useState, useEffect, useMemo } from "react";
 import { Progress } from "./ui/progress";
 import { Badge } from "./ui/badge";
 import {
@@ -15,14 +15,13 @@ interface ProgressTrackerProps {
   completedChallenges?: number[];
   currentStreak?: number;
   totalChallenges?: number;
-  achievements?: Achievement[];
 }
 
 interface Achievement {
   id: string;
   name: string;
   description: string;
-  icon: React.ReactNode;
+  icon: React.ComponentType<{ className?: string }>;
 }
 
 const defaultAchievements: Achievement[] = [
@@ -30,25 +29,25 @@ const defaultAchievements: Achievement[] = [
     id: "first-challenge",
     name: "First Spell Cast",
     description: "Completed your first AI challenge",
-    icon: <Star className="h-4 w-4" />,
+    icon: Star,
   },
   {
     id: "week-streak",
     name: "Apprentice Wizard",
     description: "Maintained a 7-day streak",
-    icon: <Award className="h-4 w-4" />,
+    icon: Award,
   },
   {
     id: "half-way",
     name: "Half-Way Sorcerer",
     description: "Completed 14 challenges",
-    icon: <Trophy className="h-4 w-4" />,
+    icon: Trophy,
   },
   {
     id: "completion",
     name: "Master Wizard",
     description: "Completed all 28 challenges",
-    icon: <Sparkles className="h-4 w-4" />,
+    icon: Sparkles,
   },
 ];
 
@@ -56,27 +55,24 @@ const ProgressTracker = ({
   completedChallenges = [],
   currentStreak = 0,
   totalChallenges = 28,
-  achievements = defaultAchievements,
 }: ProgressTrackerProps) => {
   const [progressValue, setProgressValue] = useState(0);
-  const [earnedAchievements, setEarnedAchievements] = useState<Achievement[]>(
-    [],
-  );
   const [motivationalMessage, setMotivationalMessage] = useState("");
+
+  // Memoize earned achievements to prevent re-renders
+  const earnedAchievementIds = useMemo(() => {
+    const earned = new Set<string>();
+    if (completedChallenges.length >= 1) earned.add("first-challenge");
+    if (currentStreak >= 7) earned.add("week-streak");
+    if (completedChallenges.length >= 14) earned.add("half-way");
+    if (completedChallenges.length >= totalChallenges) earned.add("completion");
+    return earned;
+  }, [completedChallenges.length, currentStreak, totalChallenges]);
 
   useEffect(() => {
     // Calculate progress percentage
     const progress = (completedChallenges.length / totalChallenges) * 100;
     setProgressValue(progress);
-
-    // Determine earned achievements
-    const earned = [];
-    if (completedChallenges.length >= 1) earned.push(achievements[0]);
-    if (currentStreak >= 7) earned.push(achievements[1]);
-    if (completedChallenges.length >= 14) earned.push(achievements[2]);
-    if (completedChallenges.length >= totalChallenges)
-      earned.push(achievements[3]);
-    setEarnedAchievements(earned);
 
     // Set motivational message based on progress
     if (completedChallenges.length === 0) {
@@ -92,7 +88,7 @@ const ProgressTracker = ({
     } else {
       setMotivationalMessage("You've become a true AI Wizard Master!");
     }
-  }, [completedChallenges, currentStreak, totalChallenges, achievements]);
+  }, [completedChallenges.length, currentStreak, totalChallenges]);
 
   return (
     <div className="w-full max-w-7xl mx-auto bg-background border rounded-xl p-6 shadow-md bg-opacity-90 backdrop-blur-sm">
@@ -137,17 +133,16 @@ const ProgressTracker = ({
 
       <div className="flex flex-wrap gap-2 justify-center md:justify-start">
         <TooltipProvider>
-          {achievements.map((achievement) => {
-            const isEarned = earnedAchievements.some(
-              (earned) => earned.id === achievement.id,
-            );
+          {defaultAchievements.map((achievement) => {
+            const isEarned = earnedAchievementIds.has(achievement.id);
+            const IconComponent = achievement.icon;
             return (
               <Tooltip key={achievement.id}>
                 <TooltipTrigger asChild>
                   <div
                     className={`w-10 h-10 rounded-full flex items-center justify-center ${isEarned ? "bg-primary text-primary-foreground" : "bg-muted text-muted-foreground"} cursor-help transition-all duration-300 ${isEarned ? "animate-pulse" : ""}`}
                   >
-                    {achievement.icon}
+                    <IconComponent className="h-4 w-4" />
                   </div>
                 </TooltipTrigger>
                 <TooltipContent side="top">
